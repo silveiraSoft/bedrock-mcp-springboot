@@ -105,6 +105,9 @@ app:
     system-prompt-location: classpath:prompts/system-prompt.st
     max-user-message-chars: 4000
   security:
-    enabled: false
+    enabled: false                  # true in aws/qa/prod (JWT from Cognito or another OIDC issuer)
+    mcp-required-scope: ${MCP_REQUIRED_SCOPE:}            # e.g. bedrock-mcp/tools.read (AgentCore Gateway M2M token)
+    resource-url: ${MCP_RESOURCE_URL:}                    # public MCP URL -> RFC 9728 metadata + 401 hint
+    authorization-servers: ${MCP_AUTHORIZATION_SERVERS:}  # comma-separated issuer URLs
   secrets:
     enabled: false

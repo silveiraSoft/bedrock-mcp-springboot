@@ -244,10 +244,14 @@ machine-to-machine `client_credentials`: each user signs in. OAuth callback for 
 
 What this means for this project:
 - **Demo / read-only public data:** authless is acceptable **only** with the write tool removed and for a limited time.
-- **Real use:** put an OAuth 2.1 authorization server that supports DCR or CIMD in front of `/mcp` (for example a
-  managed identity provider, or Amazon Cognito plus a registration layer), or use **Amazon Bedrock AgentCore Gateway**
-  as the MCP front door (ADR-0009) after confirming its inbound authorization works with your MCP clients. The service
-  itself already validates JWTs in QA/PROD (`app.security.enabled=true`).
+- **Real use:** the app is ready for both options, selected by configuration
+  ([AWS deployment guide](docs/guides/aws-deployment.md)):
+  - **Directly** (works on the AWS free plan): profile `aws` validates JWTs, `MCP_REQUIRED_SCOPE` restricts `/mcp` to a
+    scope, and `MCP_RESOURCE_URL` + `MCP_AUTHORIZATION_SERVERS` publish RFC 9728 metadata and the
+    `WWW-Authenticate … resource_metadata` hint so MCP clients can discover your authorization server (which must
+    support DCR or CIMD for Claude.ai connectors).
+  - **Behind Amazon Bedrock AgentCore Gateway** (paid plan, ADR-0009): the gateway authenticates clients and calls
+    `/mcp` with an OAuth client-credentials token carrying `MCP_REQUIRED_SCOPE`.
 
 ### 7.2 Another application using natural language (no AI code in the client)
 ```bash
@@ -283,7 +287,8 @@ Choose **`/api/v1/chat`** when the client has no LLM (you pay Bedrock, guardrail
 |---|---|---|---|
 | **A. Temporary tunnel** — [guide](docs/guides/local-demo.md) | minutes | Demo to another person or Claude account | `cloudflared tunnel --url http://localhost:8080` gives a free public HTTPS URL (no Cloudflare account needed); connector URL = `https://<tunnel>/mcp`. Your PC must stay on. Authless ⇒ `CREATE_ORDER_ENABLED=false`, share the URL privately, stop the tunnel afterwards |
 | **B. AWS target architecture** (recommended) | days | QA/PROD, real users and agents | ECS Fargate ARM64 + internal ALB + API Gateway (WAF, Cognito) for `/api/v1/*`; AgentCore Gateway (or an OAuth front door) for `/mcp`; Valkey; Secrets Manager; VPC endpoints. See [architecture](docs/architecture/architecture.md) and ADR-0002/0003/0009 |
-| **C. Single container anywhere** | hours | Small internal use | Image `bedrock-mcp-springboot:<version>` on any container host with HTTPS (App Runner, a VM with a reverse proxy…). Enable `app.security.enabled` + JWT issuer |
+| **C. Low-cost AWS (free plan)** — [guide](docs/guides/aws-deployment.md) | hours | Tests and demos on AWS | Profile **`aws`**: one ECS Fargate task + Cognito + Bedrock, in-memory cache, read-only tools; HTTPS via ALB+ACM or a Cloudflare tunnel |
+| **D. AgentCore Gateway** (paid plan) — [guide](docs/guides/aws-deployment.md#3-path-b--agentcore-gateway-paid-plan) | hours | MCP for third-party agents with managed OAuth and tool policies | Gateway MCP-server target → `/mcp` with OAuth client credentials; app sets `MCP_REQUIRED_SCOPE` |
 
 Checklist before anyone else connects:
 - [ ] `create_order` removed or disabled (read-only release 1).
@@ -405,6 +410,7 @@ Tier 1 TypeScript, Python, C#, Go, Rust, Ruby · Tier 2 **Java** (used here via 
 | `local` | real Bedrock | LOCAL or BEDROCK | Floci | IAM Identity Center profile | on |
 | `local,local-offline` | Ollama | LOCAL | Floci | none | on |
 | `local,floci-bedrock` | Floci stub | LOCAL | Floci | none | on |
+| **`aws`** (low cost) | Bedrock | BEDROCK (numbered version) | env vars | ECS task role | on (toggle `API_DOCS_ENABLED`) |
 | `qa` | Bedrock (VPC endpoint) | BEDROCK (numbered version) | ECS secrets → env | ECS task role | on (JWT for the API) |
 | `prod` | Bedrock (VPC endpoint) | BEDROCK (numbered version) | ECS secrets → env | ECS task role | off |
 

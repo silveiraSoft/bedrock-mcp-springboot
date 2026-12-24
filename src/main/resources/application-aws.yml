@@ -1,0 +1,59 @@
+# =====================================================================================
+#  AWS profile - ONE low-cost deployment for tests/demos (works on the AWS free plan with credits):
+#  one ECS Fargate task (or any container host) + Amazon Cognito + Amazon Bedrock. No Valkey, no WAF,
+#  no VPC endpoints. For the full target architecture use the qa/prod profiles.
+#  Guide: docs/guides/aws-deployment.md
+#
+#  Required env vars:
+#    AWS_REGION            e.g. us-east-1
+#    JWT_ISSUER_URI        https://cognito-idp.<region>.amazonaws.com/<userPoolId>
+#    GUARDRAIL_ID          Bedrock guardrail id   (GUARDRAIL_VERSION: a numbered version, e.g. 1)
+#  Optional:
+#    MCP_REQUIRED_SCOPE        scope required on /mcp (e.g. bedrock-mcp/tools.read)
+#    MCP_RESOURCE_URL          public MCP URL (https://<host>/mcp) -> OAuth discovery metadata
+#    MCP_AUTHORIZATION_SERVERS issuer(s) of the authorization server MCP clients must use
+#    CREATE_ORDER_ENABLED      default false here (read-only)
+#    API_DOCS_ENABLED          default true (Swagger UI at /swagger-ui.html)
+# =====================================================================================
+app:
+  aws:
+    region: ${AWS_REGION}
+    credentials-mode: DEFAULT                 # ECS task role (or instance role); never static keys
+  backend-api:
+    base-url: ${BACKEND_API_BASE_URL:http://localhost:8080}
+  guardrail:
+    mode: ${GUARDRAIL_MODE:BEDROCK}
+    guardrail-id: ${GUARDRAIL_ID:}
+    guardrail-version: ${GUARDRAIL_VERSION:1}
+    check-output: true
+  tools:
+    create-order-enabled: ${CREATE_ORDER_ENABLED:false}
+  security:
+    enabled: true
+  secrets:
+    enabled: false
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI}
+  cache:
+    type: simple                              # in-memory cache: no ElastiCache cost (Redis is never contacted)
+
+management:
+  health:
+    redis:
+      enabled: false
+
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+
+logging:
+  structured:
+    format:
+      console: ecs
