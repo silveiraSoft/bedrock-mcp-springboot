@@ -53,4 +53,13 @@ class CatalogToolsTest {
         assertThatThrownBy(() -> tools.createOrder("P-100", 50)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> tools.getProduct("../admin")).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void createOrderCanBeDisabledForReadOnlyDemos() {
+        CatalogTools readOnly = new CatalogTools(new CatalogGateway(fakeClient), false);
+        assertThatThrownBy(() -> readOnly.createOrder("P-100", 1))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("disabled");
+        assertThat(readOnly.searchProducts(null, "camping")).isNotEmpty();
+    }
 }

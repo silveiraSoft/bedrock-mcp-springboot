@@ -82,6 +82,8 @@ logging:
 
 # ---------- Application ----------
 app:
+  tools:
+    create-order-enabled: ${CREATE_ORDER_ENABLED:true}   # false = read-only demo (e.g. public tunnel)
   aws:
     region: ${AWS_REGION:us-east-1}
     credentials-mode: DEFAULT       # DEFAULT | PROFILE | STATIC | FLOCI  (see AwsClientsConfig)

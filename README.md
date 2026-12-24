@@ -32,7 +32,7 @@
 6. [Use the MCP server](#6-use-the-mcp-server)
 7. [Let other people, Claude accounts and apps use it](#7-let-other-people-claude-accounts-and-apps-use-it)
 8. [Deploy it](#8-deploy-it)
-9. [Why this architecture](#9-why-this-architecture)
+9. [Why this architecture](#9-why-this-architecture) — incl. [why Bedrock](#91-why-amazon-bedrock) and [Floci vs a real AWS account](#92-why-floci-and-when-to-use-a-real-aws-account)
 10. [When to use it (and when not)](#10-when-to-use-it-and-when-not)
 11. [Comparison with other languages and MCP approaches](#11-comparison-with-other-languages-and-mcp-approaches)
 12. [Configuration, profiles and AWS identity](#12-configuration-profiles-and-aws-identity)
@@ -94,8 +94,9 @@ Full target architecture (API Gateway, WAF, Cognito, ECS Fargate, AgentCore Gate
 | `GET /swagger-ui.html`, `GET /v3/api-docs` | Swagger UI and OpenAPI generated from the code (disabled in PROD) |
 | `GET /actuator/health/{liveness,readiness}` | Health probes for ECS/ALB |
 
-> ⚠️ `create_order` has a side effect. Release 1 is planned as **read-only**: remove or disable that tool before
-> exposing the MCP endpoint to anyone else.
+> ⚠️ `create_order` has a side effect. Release 1 is planned as **read-only**: set `CREATE_ORDER_ENABLED=false`
+> (property `app.tools.create-order-enabled`) before exposing the MCP endpoint to anyone else — the tool then refuses
+> to create orders.
 
 ## 4. Install and run
 
@@ -111,6 +112,9 @@ Full target architecture (API Gateway, WAF, Cognito, ECS Fargate, AgentCore Gate
 Maven is **not** required: the project ships the Maven Wrapper (`./mvnw`, Windows `mvnw.cmd`).
 
 ### 4.2 Quick start (5 minutes, no AWS account)
+> 👉 Want another person to try it from **their Claude account** while it runs on your PC? Follow the step-by-step
+> **[local demo guide with Floci + Cloudflare Tunnel](docs/guides/local-demo.md)** ([español](docs/guides/local-demo.es.md)).
+
 ```bash
 git clone https://github.com/silveiraSoft/bedrock-mcp-springboot.git
 cd bedrock-mcp-springboot
@@ -226,7 +230,7 @@ their client**, and (2) **credentials** if the server requires them.
 | Who wants to use it | How | Needs |
 |---|---|---|
 | You, on your machine (Claude Code, Inspector, IDE) | `http://localhost:8080/mcp` | App running locally |
-| **Another person's Claude account** (claude.ai web, Desktop, mobile) | They add a **custom connector** with your MCP URL (Claude → Settings/Customize → Connectors → *Add custom connector*) | **Public HTTPS URL** — Claude connects from Anthropic's servers, so `localhost` does not work — and an auth mode Claude supports (below) |
+| **Another person's Claude account** (claude.ai web, Desktop, mobile) — step by step: [local demo guide](docs/guides/local-demo.md) | They add a **custom connector** with your MCP URL (Claude → Settings/Customize → Connectors → *Add custom connector*) | **Public HTTPS URL** — Claude connects from Anthropic's servers, so `localhost` does not work — and an auth mode Claude supports (below) |
 | A Claude Team/Enterprise organization | An owner adds the connector once for the org | Same as above |
 | ChatGPT (developer mode), Cursor, VS Code, Gemini CLI, other MCP clients | Add the same URL in their MCP settings | URL reachable from that client + auth |
 | **Another application** that wants to query the API in natural language | Call `POST /api/v1/chat` (simplest) or use an MCP client SDK against `/mcp` | Network access + JWT (QA/PROD) |
@@ -277,7 +281,7 @@ Choose **`/api/v1/chat`** when the client has no LLM (you pay Bedrock, guardrail
 
 | Option | Effort | Use it for | Notes |
 |---|---|---|---|
-| **A. Temporary tunnel** | minutes | Demo to another person or Claude account | `cloudflared tunnel --url http://localhost:8080` (or ngrok) gives a public HTTPS URL; connector URL = `https://<tunnel>/mcp`. Your PC must stay on. Authless ⇒ remove `create_order`, share the URL privately, stop the tunnel afterwards |
+| **A. Temporary tunnel** — [guide](docs/guides/local-demo.md) | minutes | Demo to another person or Claude account | `cloudflared tunnel --url http://localhost:8080` gives a free public HTTPS URL (no Cloudflare account needed); connector URL = `https://<tunnel>/mcp`. Your PC must stay on. Authless ⇒ `CREATE_ORDER_ENABLED=false`, share the URL privately, stop the tunnel afterwards |
 | **B. AWS target architecture** (recommended) | days | QA/PROD, real users and agents | ECS Fargate ARM64 + internal ALB + API Gateway (WAF, Cognito) for `/api/v1/*`; AgentCore Gateway (or an OAuth front door) for `/mcp`; Valkey; Secrets Manager; VPC endpoints. See [architecture](docs/architecture/architecture.md) and ADR-0002/0003/0009 |
 | **C. Single container anywhere** | hours | Small internal use | Image `bedrock-mcp-springboot:<version>` on any container host with HTTPS (App Runner, a VM with a reverse proxy…). Enable `app.security.enabled` + JWT issuer |
 
@@ -304,6 +308,54 @@ Infrastructure as code (Terraform) and CI/CD (GitHub Actions with OIDC) are the 
 | Identity | IAM Identity Center (humans), task roles (workloads), OIDC (CI) | No long-lived keys anywhere | [0005](docs/adr/0005-aws-identity-and-credentials.md) |
 | Local | Floci for AWS infra + real Bedrock (or Ollama offline) | Cheap local loop; Floci does not emulate Guardrails | [0006](docs/adr/0006-local-floci-hybrid.md) |
 | Cache/memory | Valkey (ElastiCache Serverless) | Tool results and 24 h conversation memory shared by all tasks | [0007](docs/adr/0007-caching-strategy.md) |
+
+### 9.1 Why Amazon Bedrock
+
+The chat endpoint needs an LLM that can call tools. The project uses **Claude Haiku 4.5 through Amazon Bedrock**:
+
+| Reason | What it gives you |
+|---|---|
+| **Data stays in your AWS account and region** | Prompts and answers are processed within AWS; important for companies that already host their data there |
+| **IAM instead of API keys** | Task roles in ECS, IAM Identity Center for developers, CloudTrail audit — no secret key to leak |
+| **Managed Guardrails** | Prompt-injection detection, PII masking, denied topics and content filters in Spanish and English, applied to input and output (`ApplyGuardrail`) |
+| **Private networking** | VPC endpoints: traffic to the model never leaves the AWS network |
+| **Choice of models** | Claude and other models behind the same Converse API; switch by configuration |
+| **Pay per use** | No servers for the model; prompt caching lowers cost and latency |
+| **Agent platform** | AgentCore Gateway can publish the MCP tools to external agents with OAuth and policies |
+
+Alternatives and trade-offs: the **Anthropic API** directly is simpler (one API key) and gets new Claude features
+first, but has no AWS IAM/VPC/Guardrails integration; **OpenAI or other providers** work through Spring AI with a
+configuration change; **Ollama** (included as the offline profile) is free and private but slower and less accurate.
+Remember that the **MCP path does not use Bedrock at all**: the AI client that connects brings its own model.
+
+### 9.2 Why Floci, and when to use a real AWS account
+
+[Floci](https://hub.docker.com/r/floci/floci) is a **local AWS emulator** that runs in Docker (`localhost:4566`). In
+this project it provides **Secrets Manager** and **SSM Parameter Store** (seeded by `scripts/floci-init.sh`) and a
+**Bedrock Runtime stub/proxy**, so the application starts with the same AWS SDK code it uses in QA/PROD — only the
+endpoint changes (`app.aws.credentials-mode: FLOCI`).
+
+| | **Floci (local emulator)** | **Real AWS account** |
+|---|---|---|
+| Cost | Free | Pay per use (Bedrock tokens, Guardrails, infrastructure) |
+| Account / credentials | None (dummy `test/test` keys) | AWS account + IAM Identity Center login |
+| Internet | Works offline | Required |
+| Speed of the dev loop | Instant start/reset, repeatable data | Slower; shared state |
+| Risk | No bills, no data leaving your PC | Misconfiguration can cost money or expose data |
+| Fidelity | Approximate: real API shapes, but not every behaviour, limit or error of AWS | Exactly what QA/PROD will do |
+| **Bedrock (Claude)** | **Stub** (fixed answer, no tool use) or **proxy to Ollama** — no real Claude | Real Claude with tool use |
+| **Bedrock Guardrails** | **Not emulated** (the app uses its local guardrail) | Real Guardrails |
+| IAM permissions | Not enforced like AWS | Enforced — finds missing permissions early |
+| AgentCore Gateway | Control plane only (data plane is a stub) | Real |
+
+**Use Floci when** you develop the REST API, the MCP tools or the configuration; run automated tests and CI; work
+offline; demo the MCP path to another Claude account; or don't have (or don't want to spend) an AWS budget.
+
+**Use a real AWS account when** you need real Claude answers and tool-calling quality, real Guardrails behaviour,
+IAM/VPC/permission validation, performance or cost measurements, or any QA/PROD deployment.
+
+The recommended hybrid (ADR-0006): **Floci for the infrastructure + real Bedrock only for the AI calls** (profile
+`local`), or Floci + Ollama when you have no AWS account (profile `local,local-offline`).
 
 ## 10. When to use it (and when not)
 
