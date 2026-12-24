@@ -8,6 +8,7 @@ from Claude (desktop or web), from another AI client, or from their own applicat
 
 | Part | You will… |
 |---|---|
+| **[0. Quick start: run it, get the MCP URL, use it from Claude Desktop](#0-quick-start-run-it-get-the-mcp-url-use-it-from-claude-desktop)** | **The whole flow in 10 minutes** |
 | [1. How it fits together](#1-how-it-fits-together) | Understand who does what |
 | [2. Start the environment locally](#2-start-the-environment-locally) | Run Floci, Valkey, Ollama and the app |
 | [3. Check that it works](#3-check-that-it-works-locally) | Health, REST API, Swagger, MCP Inspector |
@@ -19,6 +20,127 @@ from Claude (desktop or web), from another AI client, or from their own applicat
 | [9. Onboard a new user](#9-onboard-a-new-user--checklist) | Step-by-step checklist |
 | [10. Publish for real (stable and secure)](#10-publish-for-real-stable-and-secure) | Stable URL, authentication, AWS |
 | [11. Troubleshooting](#11-troubleshooting) | Common problems |
+
+---
+
+## 0. Quick start: run it, get the MCP URL, use it from Claude Desktop
+
+This is the shortest path for a demo: **you** run the system on your PC and publish it; **another person** uses it
+from Claude Desktop (or claude.ai, or ChatGPT). Details for every step are in the sections below.
+
+### 0.1 You — start the application (terminal 1)
+
+Prerequisites installed once: JDK 25, Docker Desktop, Git, cloudflared (see [§2.1](#21-install-once)).
+
+1. Open **Docker Desktop** and wait until it says *Running*.
+2. Open **Git Bash** in the project and use JDK 25 for this terminal only (your default Java is not changed):
+   ```bash
+   cd /c/dev/Claude/bedrock-mcp-springboot            # your project folder
+   export JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-25.0.5.1+2"   # your JDK 25 folder
+   export PATH="$JAVA_HOME/bin:$PATH"
+   java -version                                        # must say 25
+   ```
+3. Start the local infrastructure (Floci = local AWS emulator, Valkey = cache, Ollama = local LLM for the chat):
+   ```bash
+   docker compose --profile offline up -d
+   docker exec ollama ollama pull qwen3:8b             # first time only (~5 GB)
+   docker compose ps                                   # floci, valkey, ollama "running"
+   ```
+4. Start the application in **read-only** mode (nobody can create orders through the demo):
+   ```bash
+   SPRING_PROFILES_ACTIVE=local,local-offline CREATE_ORDER_ENABLED=false ./mvnw spring-boot:run
+   ```
+   Wait for `Tomcat started on port 8080` and `Started BedrockMcpApplication`. **Keep this terminal open** — closing
+   it or pressing `Ctrl+C` stops the app.
+
+   Alternatives: after `./mvnw verify` you can run the built jar with
+   `SPRING_PROFILES_ACTIVE=local,local-offline CREATE_ORDER_ENABLED=false java -jar target/app.jar`; from IntelliJ run
+   `BedrockMcpApplication` with active profiles `local,local-offline` and the env var `CREATE_ORDER_ENABLED=false`.
+   PowerShell: `$env:SPRING_PROFILES_ACTIVE="local,local-offline"; $env:CREATE_ORDER_ENABLED="false"; .\mvnw.cmd spring-boot:run`.
+
+5. Check it in a **second** terminal and in the browser:
+   ```bash
+   curl http://localhost:8080/actuator/health                       # {"status":"UP"}
+   curl "http://localhost:8080/api/v1/products?category=camping"
+   ```
+   Browser: <http://localhost:8080/swagger-ui.html>
+
+### 0.2 You — get the public MCP URL (terminal 2)
+
+```bash
+cloudflared tunnel --url http://localhost:8080
+```
+The output contains a line like:
+```text
+Your quick Tunnel has been created! Visit it at:
+https://river-blue-sample-words.trycloudflare.com
+```
+Add **`/mcp`** at the end → your MCP URL is `https://river-blue-sample-words.trycloudflare.com/mcp`.
+**Keep this terminal open too.** Each time you restart `cloudflared` you get a **new** URL.
+
+Verify it from outside (any machine or another network):
+```bash
+curl -s https://river-blue-sample-words.trycloudflare.com/mcp \
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
+  -H "MCP-Protocol-Version: 2025-06-18" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+The answer lists `search_products`, `get_product` and `create_order` (the last one refuses to run in read-only mode).
+
+### 0.3 You — send the URL
+
+For this demo **the URL is the only thing the other person needs**:
+- the client discovers the tools by itself (it calls `tools/list` when it connects and gets each tool's description
+  and parameters);
+- there is no authentication in the demo;
+- Claude and ChatGPT already speak MCP over HTTP (transport and headers are handled by the client).
+
+Send it through a private channel, for example:
+```text
+MCP server: https://river-blue-sample-words.trycloudflare.com/mcp   (no authentication — please don't share it)
+Available today until 18:00. Read-only.
+Try: "Which camping products are in stock and how much do they cost?"
+```
+Extra data (client id, secret, token URL, scope) is needed **only** when the server requires authentication, e.g. the
+AWS profile — see [§5](#5-what-a-client-needs--the-connection-card).
+
+### 0.4 The other person — use it from Claude Desktop (or claude.ai)
+
+1. Open Claude (desktop app or web).
+2. Go to **Settings / Customize → Connectors → Add custom connector**.
+3. Fill in:
+   - **Name:** `bedrock-mcp-demo`
+   - **Remote MCP server URL:** `https://river-blue-sample-words.trycloudflare.com/mcp`
+   - leave the advanced OAuth fields empty (the demo has no authentication).
+4. Click **Add**. Claude connects and shows the tools `search_products`, `get_product`, `create_order`.
+5. Open a **new chat**, open the tools menu (the **+** button / *Search and tools*) and **enable** `bedrock-mcp-demo`.
+6. Ask in natural language, for example:
+   - *"Which camping products are in stock and how much do they cost?"*
+   - *"Give me the details of product P-100."*
+   - *"¿Qué zapatillas para correr tienen y cuánto cuestan?"*
+7. The first time, Claude may ask for **permission to use a tool** → click *Allow*. Claude calls your PC, receives the
+   JSON and answers in plain language; the chat shows which tool it used and with which arguments.
+
+Custom connectors depend on the person's Claude plan; in Team/Enterprise organizations an owner may have to allow them.
+
+### 0.5 The other person — use it from ChatGPT (alternative)
+
+ChatGPT connects custom MCP servers through **developer mode** (availability depends on the plan; menus change often —
+see [OpenAI's guide](https://developers.openai.com/api/docs/guides/developer-mode)):
+1. **Settings → Apps & Connectors → Advanced settings → Developer mode** (turn on).
+2. In **Apps & Connectors** click **Create**: name `bedrock-mcp-demo`, **MCP Server URL** = the `/mcp` URL,
+   **Authentication: No authentication**; accept the unverified-server notice.
+3. In a new chat choose **Developer mode** in the tools selector, enable the connector, and ask the same questions.
+   ChatGPT usually asks for confirmation before each tool call.
+
+### 0.6 If it doesn't work / when you finish
+
+- Both terminals (app and `cloudflared`) must stay open and the PC awake.
+- The URL must start with `https://` and end with `/mcp`.
+- If the connector cannot be added, run the `tools/list` curl from §0.2: if it fails, the problem is the app or the
+  tunnel, not Claude/ChatGPT.
+- New tunnel = new URL: the other person must remove the connector and add it again with the new URL.
+- To stop everything: `Ctrl+C` in both terminals, then `docker compose --profile offline down`.
 
 ---
 
