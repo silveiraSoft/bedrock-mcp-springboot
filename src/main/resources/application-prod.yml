@@ -17,6 +17,12 @@ app:
   secrets:
     enabled: false
 
+springdoc:                          # no interactive API docs in PROD (contract lives in docs/api/openapi.yaml)
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 spring:
   security:
     oauth2:

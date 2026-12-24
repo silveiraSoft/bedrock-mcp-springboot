@@ -46,6 +46,16 @@ spring:
         enabled: ${REDIS_SSL:false}
       timeout: 2s
 
+# ---------- API documentation (springdoc / Swagger UI) ----------
+springdoc:
+  api-docs:
+    path: /v3/api-docs              # JSON; YAML at /v3/api-docs.yaml
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+  paths-to-match: /api/**
+
 server:
   port: 8080
   shutdown: graceful

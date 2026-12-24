@@ -32,6 +32,14 @@ class BedrockMcpApplicationTests {
     }
 
     @Test
+    void openApiDocsAreGeneratedFromTheControllers() {
+        String body = RestClient.create("http://localhost:" + port)
+                .get().uri("/v3/api-docs")
+                .retrieve().body(String.class);
+        assertThat(body).contains("/api/v1/chat").contains("/api/v1/products").contains("/api/v1/orders");
+    }
+
+    @Test
     void mcpServerListsTheCatalogTools() {
         String body = RestClient.create("http://localhost:" + port)
                 .post().uri("/mcp")

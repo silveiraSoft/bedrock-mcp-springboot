@@ -2,38 +2,86 @@ openapi: 3.0.3
 info:
   title: bedrock-mcp-springboot
   version: 0.1.0
-  description: >
-    Natural-language gateway and sample business API. Used as the contract for API Gateway (Terraform import)
-    and, in phase 2, as an Amazon Bedrock AgentCore Gateway OpenAPI target.
+  description: |
+    Natural-language gateway **and** MCP server over a Spring Boot REST API, powered by **Amazon Bedrock**
+    (Converse + tool use) and protected by **Amazon Bedrock Guardrails**.
+
+    * **Chat** — ask in natural language; the assistant calls the catalog API as tools.
+    * **Catalog** — the sample business REST API (replace it with yours). Each operation is also an MCP tool.
+    * **MCP** — the same tools published for external AI clients (Claude, ChatGPT, IDEs) over MCP Streamable HTTP.
+
+    This file is the hand-maintained contract (used for API Gateway and as an AgentCore Gateway OpenAPI target).
+    When the app runs, the live description generated from the code is at `/v3/api-docs` and Swagger UI at
+    `/swagger-ui.html`.
+
+    Authentication: none with the `local` profiles; a Cognito JWT (`Authorization: Bearer …`) in QA/PROD.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+externalDocs:
+  description: README — install, architecture, MCP usage
+  url: https://github.com/silveiraSoft/bedrock-mcp-springboot#readme
 servers:
+  - url: http://localhost:8080
+    description: Local (docker compose + mvnw spring-boot:run)
   - url: https://api.example.com
+    description: QA/PROD behind API Gateway (placeholder)
+tags:
+  - name: Chat
+    description: Natural language over the REST API (guardrail in → LLM + tools → guardrail out).
+  - name: Catalog
+    description: Sample business REST API. The same operations are the MCP tools.
+  - name: MCP
+    description: Model Context Protocol endpoint (JSON-RPC 2.0 over Streamable HTTP, stateless).
 security:
-  - cognito: []
+  - bearerJwt: []
 paths:
   /api/v1/chat:
     post:
+      tags: [Chat]
       operationId: chat
-      summary: Ask in natural language; the assistant uses tools over the REST API.
+      summary: Ask in natural language
+      description: |
+        The assistant screens the message with Bedrock Guardrails, lets the model call the catalog tools, screens the
+        answer and returns it. Send `conversationId` back to continue the same conversation (memory: 24 h).
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ChatRequest' }
+            examples:
+              question:
+                summary: Question (uses search_products)
+                value: { message: "Do you have a 2-person tent under 400 dollars? Is it in stock?" }
+              spanish:
+                summary: Spanish
+                value: { message: "¿Qué zapatillas para correr tienen y cuánto cuestan?" }
       responses:
         '200':
-          description: Answer (may be a guardrail-blocked message)
+          description: Answer (may be a guardrail-blocked message; see `guardrail`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ChatResponse' }
-        '400': { description: Validation error }
-        '401': { description: Missing/invalid JWT }
-        '502': { description: AI service unavailable }
+              example:
+                conversationId: 3f6c2a1e-9b7d-4c1a-a2f0-5d8e7b6c4a10
+                answer: "The Ultralight Tent 2P (P-300) costs 399.00 USD, just under your budget, and 5 units are in stock."
+                guardrail: { input: NONE, output: NONE, reasons: [] }
+                usage: { inputTokens: 1830, outputTokens: 96, totalTokens: 1926, model: us.anthropic.claude-haiku-4-5-20251001-v1:0 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502':
+          description: The AI service is temporarily unavailable
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetail' }
   /api/v1/products:
     get:
+      tags: [Catalog]
       operationId: searchProducts
       summary: Search the product catalog
+      description: Free-text and/or category filter. Returns up to 20 products. MCP tool `search_products`.
       parameters:
-        - { name: query, in: query, required: false, schema: { type: string } }
+        - { name: query, in: query, required: false, description: Free text over name/category, schema: { type: string }, example: tent }
         - { name: category, in: query, required: false, schema: { type: string, enum: [footwear, apparel, camping] } }
       responses:
         '200':
@@ -41,48 +89,109 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Product' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/products/{id}:
     get:
+      tags: [Catalog]
       operationId: getProduct
-      summary: Get one product
+      summary: Get one product by id
+      description: MCP tool `get_product`.
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, pattern: '^P-\d{1,6}$' } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^P-\d{1,6}$' }, example: P-100 }
       responses:
         '200':
           description: Product
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Product' }
-        '404': { description: Not found }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Not found
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetail' }
   /api/v1/orders:
     post:
+      tags: [Catalog]
       operationId: createOrder
       summary: Create an order (side effect)
+      description: |
+        Reserves stock and creates an order. MCP tool `create_order`.
+        **Release 1 is planned as read-only:** this operation must be removed or disabled before the MCP endpoint is
+        exposed to third parties.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CreateOrderRequest' }
+            example: { productId: P-100, quantity: 1 }
       responses:
         '201':
           description: Created
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
-        '422': { description: Business rule violated (e.g. insufficient stock) }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422':
+          description: Business rule violated (e.g. insufficient stock)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetail' }
+  /mcp:
+    post:
+      tags: [MCP]
+      operationId: mcp
+      summary: MCP endpoint (JSON-RPC 2.0, Streamable HTTP, stateless)
+      description: |
+        Not a REST resource: MCP clients (Claude, ChatGPT developer mode, MCP Inspector, IDEs) speak JSON-RPC here.
+        Main methods: `initialize`, `tools/list`, `tools/call`. Tools: `search_products`, `get_product`,
+        `create_order`. Send `Accept: application/json, text/event-stream`.
+      parameters:
+        - { name: MCP-Protocol-Version, in: header, required: false, schema: { type: string }, example: '2025-06-18' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JsonRpcRequest' }
+            examples:
+              list:
+                summary: List the tools
+                value: { jsonrpc: "2.0", id: 1, method: tools/list, params: {} }
+              call:
+                summary: Call search_products
+                value: { jsonrpc: "2.0", id: 2, method: tools/call, params: { name: search_products, arguments: { query: tent } } }
+      responses:
+        '200':
+          description: JSON-RPC response (JSON or a single SSE event)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JsonRpcResponse' }
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 components:
   securitySchemes:
-    cognito:
+    bearerJwt:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: Cognito access token (QA/PROD). Not required with the local profiles.
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetail' }
+    Unauthorized:
+      description: Missing or invalid JWT (QA/PROD only)
   schemas:
     ChatRequest:
       type: object
       required: [message]
       properties:
-        conversationId: { type: string, pattern: '^[A-Za-z0-9-]{1,64}$' }
-        message: { type: string, maxLength: 4000 }
+        conversationId: { type: string, pattern: '^[A-Za-z0-9-]{1,64}$', description: Returned by the previous response; omit to start a conversation }
+        message: { type: string, maxLength: 4000, description: Natural-language instruction (Spanish or English) }
     ChatResponse:
       type: object
       properties:
@@ -104,18 +213,18 @@ components:
     Product:
       type: object
       properties:
-        id: { type: string }
-        name: { type: string }
-        category: { type: string }
-        price: { type: number }
-        currency: { type: string }
-        stock: { type: integer }
+        id: { type: string, example: P-100 }
+        name: { type: string, example: Trail Running Shoes }
+        category: { type: string, enum: [footwear, apparel, camping] }
+        price: { type: number, example: 129.90 }
+        currency: { type: string, example: USD }
+        stock: { type: integer, example: 25 }
     CreateOrderRequest:
       type: object
       required: [productId, quantity]
       properties:
-        productId: { type: string }
-        quantity: { type: integer, minimum: 1, maximum: 10 }
+        productId: { type: string, example: P-100 }
+        quantity: { type: integer, minimum: 1, maximum: 10, example: 1 }
     Order:
       type: object
       properties:
@@ -126,3 +235,31 @@ components:
         currency: { type: string }
         status: { type: string }
         createdAt: { type: string, format: date-time }
+    ProblemDetail:
+      type: object
+      description: RFC 9457 problem details
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+    JsonRpcRequest:
+      type: object
+      required: [jsonrpc, method]
+      properties:
+        jsonrpc: { type: string, enum: ['2.0'] }
+        id: { oneOf: [{ type: integer }, { type: string }] }
+        method: { type: string, example: tools/list }
+        params: { type: object, additionalProperties: true }
+    JsonRpcResponse:
+      type: object
+      properties:
+        jsonrpc: { type: string }
+        id: { oneOf: [{ type: integer }, { type: string }] }
+        result: { type: object, additionalProperties: true }
+        error:
+          type: object
+          properties:
+            code: { type: integer }
+            message: { type: string }

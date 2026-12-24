@@ -30,6 +30,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <spring-ai.version>2.0.2</spring-ai.version>
         <awssdk.version>2.55.14</awssdk.version>
+        <springdoc.version>3.3.1</springdoc.version> <!-- springdoc v3 = Spring Boot 4 line -->
         <!-- Docker image coordinates: <artifactId>:<version>  ->  bedrock-mcp-springboot:0.1.0 -->
         <docker.image.name>${project.artifactId}</docker.image.name>
         <docker.image.tag>${project.version}</docker.image.tag>
@@ -105,6 +106,13 @@
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
+
+        <!-- ===== API documentation: OpenAPI 3 + Swagger UI generated from the code (/swagger-ui.html, /v3/api-docs) ===== -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
         </dependency>
 
         <!-- ===== AWS SDK v2 ===== -->

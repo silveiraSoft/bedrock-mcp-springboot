@@ -47,3 +47,14 @@ MCP-Protocol-Version: 2025-06-18
 
 { "jsonrpc": "2.0", "id": 2, "method": "tools/call",
   "params": { "name": "search_products", "arguments": { "category": "footwear" } } }
+
+### API documentation (springdoc) — open in a browser: http://localhost:8080/swagger-ui.html
+GET {{host}}/v3/api-docs
+
+### MCP: call a tool
+POST {{host}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2025-06-18
+
+{ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "search_products", "arguments": { "query": "tent" } } }

@@ -27,6 +27,8 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> {
                 auth.requestMatchers("/actuator/health/**", "/actuator/info").permitAll();
+                // API documentation (springdoc). Disabled in PROD by configuration, so these paths return 404 there.
+                auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
                 if (enabled) {
                     auth.anyRequest().authenticated();
                 }
