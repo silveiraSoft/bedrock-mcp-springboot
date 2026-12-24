@@ -75,7 +75,21 @@ public record AppProperties(
 
     public record Security(
             /** false only for local development. QA/PROD validate JWTs (Cognito) as defence in depth behind API Gateway. */
-            @DefaultValue("false") boolean enabled) {
+            @DefaultValue("false") boolean enabled,
+            /**
+             * Optional OAuth scope required on {@code /mcp} (e.g. {@code bedrock-mcp/tools.read}). Typical value when
+             * Amazon Bedrock AgentCore Gateway calls the MCP server with a Cognito client-credentials token.
+             * Empty = any valid JWT.
+             */
+            String mcpRequiredScope,
+            /**
+             * Public URL of the MCP endpoint as clients see it (e.g. {@code https://mcp.example.com/mcp}). When set, the
+             * app publishes RFC 9728 OAuth protected resource metadata and adds {@code resource_metadata} to 401s, so
+             * MCP clients (Claude connectors, Claude Code, ChatGPT) can discover the authorization server.
+             */
+            String resourceUrl,
+            /** Issuer URLs of the authorization servers that issue tokens for this resource (RFC 9728). */
+            @DefaultValue List<String> authorizationServers) {
     }
 
     public record Secrets(

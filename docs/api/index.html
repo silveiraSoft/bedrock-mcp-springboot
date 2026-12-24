@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>bedrock-mcp-springboot — API documentation</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+  <style>
+    body { margin: 0; background: #fafafa; }
+    .banner { font: 14px/1.5 system-ui, sans-serif; padding: 10px 16px; background: #1f2937; color: #f9fafb; }
+    .banner a { color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    Static contract of <strong>bedrock-mcp-springboot</strong> (<code>docs/api/openapi.yaml</code>).
+    "Try it out" needs a running instance (local: <code>http://localhost:8080</code>).
+    The live, code-generated docs are at <code>/swagger-ui.html</code> of a running app ·
+    <a href="https://github.com/silveiraSoft/bedrock-mcp-springboot#readme">README</a>
+  </div>
+  <div id="swagger-ui"></div>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+  <script>
+    window.ui = SwaggerUIBundle({
+      url: "openapi.yaml",
+      dom_id: "#swagger-ui",
+      deepLinking: true,
+      docExpansion: "list",
+      tryItOutEnabled: false
+    });
+  </script>
+</body>
+</html>

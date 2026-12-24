@@ -10,6 +10,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,9 +33,21 @@ public class CatalogTools {
     static final int MAX_QUANTITY = 10;
 
     private final CatalogGateway gateway;
+    private final boolean createOrderEnabled;
 
     public CatalogTools(CatalogGateway gateway) {
+        this(gateway, true);
+    }
+
+    /**
+     * @param createOrderEnabled {@code app.tools.create-order-enabled} (default true). Set it to false for public demos
+     *                           (e.g. a temporary tunnel): the tool is still listed but refuses to create orders.
+     */
+    @Autowired
+    public CatalogTools(CatalogGateway gateway,
+            @Value("${app.tools.create-order-enabled:true}") boolean createOrderEnabled) {
         this.gateway = gateway;
+        this.createOrderEnabled = createOrderEnabled;
     }
 
     @Tool(name = "search_products",
@@ -62,6 +76,9 @@ public class CatalogTools {
     public Order createOrder(
             @ToolParam(description = "Product id, e.g. P-100") String productId,
             @ToolParam(description = "Units to order, 1-" + MAX_QUANTITY) int quantity) {
+        if (!createOrderEnabled) {
+            throw new IllegalStateException("create_order is disabled in this deployment (read-only demo)");
+        }
         if (quantity < 1 || quantity > MAX_QUANTITY) {
             throw new IllegalArgumentException("quantity must be between 1 and " + MAX_QUANTITY);
         }

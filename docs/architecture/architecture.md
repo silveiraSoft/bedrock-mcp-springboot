@@ -1,6 +1,7 @@
 # Architecture — bedrock-mcp-springboot
 
 > Status: **Target architecture v2 — decisions accepted by the owner** (ADR-0001…0009). Decisions are recorded in [`docs/adr`](../adr).
+> API documentation: [`docs/api/openapi.yaml`](../api/openapi.yaml) (Swagger UI: `/swagger-ui.html` on a running app, or [`docs/api/index.html`](../api/index.html) via GitHub Pages).
 > Editable diagram: [`architecture.drawio`](architecture.drawio) (open in draw.io / diagrams.net → *File → Export as* PNG/SVG/PDF).
 
 ## 1. What the system does

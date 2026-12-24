@@ -46,6 +46,16 @@ spring:
         enabled: ${REDIS_SSL:false}
       timeout: 2s
 
+# ---------- API documentation (springdoc / Swagger UI) ----------
+springdoc:
+  api-docs:
+    path: /v3/api-docs              # JSON; YAML at /v3/api-docs.yaml
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+  paths-to-match: /api/**
+
 server:
   port: 8080
   shutdown: graceful
@@ -72,6 +82,8 @@ logging:
 
 # ---------- Application ----------
 app:
+  tools:
+    create-order-enabled: ${CREATE_ORDER_ENABLED:true}   # false = read-only demo (e.g. public tunnel)
   aws:
     region: ${AWS_REGION:us-east-1}
     credentials-mode: DEFAULT       # DEFAULT | PROFILE | STATIC | FLOCI  (see AwsClientsConfig)
@@ -93,6 +105,9 @@ app:
     system-prompt-location: classpath:prompts/system-prompt.st
     max-user-message-chars: 4000
   security:
-    enabled: false
+    enabled: false                  # true in aws/qa/prod (JWT from Cognito or another OIDC issuer)
+    mcp-required-scope: ${MCP_REQUIRED_SCOPE:}            # e.g. bedrock-mcp/tools.read (AgentCore Gateway M2M token)
+    resource-url: ${MCP_RESOURCE_URL:}                    # public MCP URL -> RFC 9728 metadata + 401 hint
+    authorization-servers: ${MCP_AUTHORIZATION_SERVERS:}  # comma-separated issuer URLs
   secrets:
     enabled: false
