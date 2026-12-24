@@ -111,8 +111,8 @@ documentación de la API.
 4. Claude llama a `search_products` / `get_product` en tu PC y responde en lenguaje natural.
 
 Los conectores personalizados dependen del plan de Claude de esa persona y, en organizaciones Team/Enterprise, de lo
-que permita el owner. Otros clientes MCP (ChatGPT en modo desarrollador, Cursor, VS Code, MCP Inspector) usan la misma
-URL.
+que permita el owner. Otros clientes MCP (ChatGPT en modo desarrollador, Cursor, VS Code, MCP Inspector) y tus propias aplicaciones usan la misma
+URL — ver la [guía de conexión al MCP](mcp-connection-guide.md) (en inglés) con la configuración de cada cliente y ejemplos de código.
 
 ## 7. ¿El túnel es gratis?
 

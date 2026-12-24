@@ -21,6 +21,16 @@
 > end-to-end flow have **not been verified yet** (first green build pending), and nothing is deployed. Treat it as a
 > reference implementation until the tests pass in CI.
 
+## 🚀 Start here — guides
+
+| I want to… | Guide |
+|---|---|
+| **Run it locally, publish it with Cloudflare and let someone use the MCP from Claude, another AI client or their own app** — including what each client must configure and what data it needs | **[MCP getting started & connection guide](docs/guides/mcp-connection-guide.md)** |
+| A quick demo for one other person from my PC (step by step, with costs and safety) | [Local demo: Floci + Cloudflare Tunnel](docs/guides/local-demo.md) ([ES](docs/guides/local-demo.es.md)) |
+| Run it on AWS (free-plan low-cost path, or AgentCore Gateway on a paid plan) | [AWS deployment](docs/guides/aws-deployment.md) ([ES](docs/guides/aws-deployment.es.md)) |
+| See the API | [Swagger / OpenAPI](#5-api-documentation-swagger--openapi) |
+| Understand the design decisions | [Why this architecture](#9-why-this-architecture) · [ADRs](docs/adr) |
+
 ---
 
 ## Contents
@@ -193,6 +203,8 @@ Keep both in sync: when a controller changes, export the generated YAML (`curl h
 and reconcile it with `docs/api/openapi.yaml` in the same pull request.
 
 ## 6. Use the MCP server
+
+> Full walkthrough for new users and applications: **[MCP getting started & connection guide](docs/guides/mcp-connection-guide.md)**.
 
 The MCP endpoint is `POST /mcp` (Streamable HTTP, **stateless**: every request stands alone, so any instance behind a
 load balancer can answer). Tools: `search_products`, `get_product`, `create_order`.

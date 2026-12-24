@@ -110,7 +110,8 @@ You can also share `https://<your-subdomain>.trycloudflare.com/swagger-ui.html` 
 4. Claude calls `search_products` / `get_product` on your PC and answers in natural language.
 
 Custom connectors depend on the person's Claude plan and, in Team/Enterprise organizations, on what the owner allows.
-Other MCP clients (ChatGPT developer mode, Cursor, VS Code, MCP Inspector) use the same URL.
+Other MCP clients (ChatGPT developer mode, Cursor, VS Code, MCP Inspector) and your own applications use the same URL —
+see the [MCP connection guide](mcp-connection-guide.md) for each client's settings and code examples.
 
 ## 7. Is the tunnel free?
 

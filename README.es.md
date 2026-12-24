@@ -21,6 +21,16 @@ La IA es **Amazon Bedrock** (Claude, API Converse con uso de herramientas), prot
 > de punta a punta **todavía no se han verificado** (falta el primer build verde) y no hay nada desplegado. Úsalo como
 > implementación de referencia hasta que las pruebas pasen en CI.
 
+## 🚀 Empieza aquí — guías
+
+| Quiero… | Guía |
+|---|---|
+| **Ejecutarlo en local, publicarlo con Cloudflare y que alguien use el MCP desde Claude, otro cliente de IA o su propia app** — qué debe configurar cada cliente y qué datos necesita | **[Guía de inicio y conexión al MCP](docs/guides/mcp-connection-guide.md)** (en inglés) |
+| Una demo rápida para otra persona desde mi PC (paso a paso, con costos y seguridad) | [Demo local: Floci + Cloudflare Tunnel](docs/guides/local-demo.es.md) ([EN](docs/guides/local-demo.md)) |
+| Ejecutarlo en AWS (camino de bajo costo con el plan gratuito, o AgentCore Gateway con plan de pago) | [Despliegue en AWS](docs/guides/aws-deployment.es.md) ([EN](docs/guides/aws-deployment.md)) |
+| Ver la API | [Swagger / OpenAPI](#5-documentación-de-la-api-swagger--openapi) |
+| Entender las decisiones de diseño | [Por qué esta arquitectura](#9-por-qué-esta-arquitectura) · [ADRs](docs/adr) |
+
 ---
 
 ## Contenido
@@ -196,6 +206,8 @@ Mantén ambas sincronizadas: cuando cambie un controlador, exporta el YAML gener
 (`curl http://localhost:8080/v3/api-docs.yaml`) y concílialo con `docs/api/openapi.yaml` en el mismo pull request.
 
 ## 6. Usar el servidor MCP
+
+> Recorrido completo para nuevos usuarios y aplicaciones: **[guía de inicio y conexión al MCP](docs/guides/mcp-connection-guide.md)** (en inglés).
 
 El endpoint MCP es `POST /mcp` (Streamable HTTP, **sin estado**: cada petición es independiente, así que cualquier
 instancia detrás de un balanceador puede responder). Herramientas: `search_products`, `get_product`, `create_order`.
